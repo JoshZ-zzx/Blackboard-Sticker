@@ -1,20 +1,10 @@
 ﻿using System;
 using System.Collections.Generic;
-using System.Linq;
-using System.Text;
-using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Controls;
-using System.Windows.Data;
-using System.Windows.Documents;
-using System.Windows.Input;
-using System.Windows.Media;
-using System.Windows.Media.Imaging;
-using System.Windows.Navigation;
-using System.Windows.Shapes;
-using System.Collections.ObjectModel;
 using System.Runtime.InteropServices;
 using ZongziTEK_Blackboard_Sticker.Helpers;
+using ZongziTEK_Blackboard_Sticker.Models;
 using MessageBox = iNKORE.UI.WPF.Modern.Controls.MessageBox;
 
 namespace ZongziTEK_Blackboard_Sticker.Pages.SettingsPages
@@ -24,34 +14,54 @@ namespace ZongziTEK_Blackboard_Sticker.Pages.SettingsPages
     /// </summary>
     public partial class LookSettingsPage : Page
     {
-        public ObservableCollection<MonitorItem> Monitors { get; set; } = new();
+        private readonly MainWindow mainWindow;
+        private readonly Look look;
+        private ComboBox ThemePicker => (ComboBox)ThemeCard.CardContent;
+        private ComboBox ModePicker => (ComboBox)ModeCard.CardContent;
+        private ComboBox MonitorPicker => (ComboBox)MonitorCard.CardContent;
 
         public LookSettingsPage()
         {
             InitializeComponent();
 
-            DataContext = MainWindow.Settings.Look;
-            LauncherSwitch.IsOn = MainWindow.Settings.Look.ShowLauncher;
-            LoadMonitors();
+            mainWindow = (MainWindow)Application.Current.MainWindow;
+            look = MainWindow.Settings.Look;
+            var monitors = LoadMonitors();
+
+            ScaleSlider.Value = look.WindowScaleMultiplier;
+            ThemePicker.SelectedIndex = look.Theme;
+            ModePicker.SelectedValue = look.LookMode;
+            MonitorPicker.ItemsSource = monitors;
+            MonitorPicker.SelectedIndex = monitors.Count == 0 ? -1 :
+                look.TargetMonitor >= 0 && look.TargetMonitor < monitors.Count ? look.TargetMonitor : 0;
+            LauncherSwitch.IsOn = look.ShowLauncher;
+            ToggleSwitchIsWindowChromeDisabled.IsOn = look.IsWindowChromeDisabled;
+
+            // Setting the initial selections also raises change events in WPF.
+            ScaleSlider.ValueChanged += SliderWindowScaleMultiplier_ValueChanged;
+            ThemePicker.SelectionChanged += ComboBoxTheme_SelectionChanged;
+            ModePicker.SelectionChanged += ComboBoxLookMode_SelectionChanged;
+            MonitorPicker.SelectionChanged += ComboBoxMonitor_SelectionChanged;
+            LauncherSwitch.Toggled += LauncherSwitch_Toggled;
+            ToggleSwitchIsWindowChromeDisabled.Toggled += ToggleSwitchIsWindowChromeDisabled_Toggled;
         }
 
         private void LauncherSwitch_Toggled(object sender, RoutedEventArgs e)
         {
-            if (LauncherSwitch == null) return;
-            bool previous = MainWindow.Settings.Look.ShowLauncher;
+            bool previous = look.ShowLauncher;
             if (LauncherSwitch.IsOn == previous) return;
-            MainWindow.Settings.Look.ShowLauncher = LauncherSwitch.IsOn;
+            look.ShowLauncher = LauncherSwitch.IsOn;
             if (!MainWindow.TrySaveSettings())
             {
-                MainWindow.Settings.Look.ShowLauncher = previous;
+                look.ShowLauncher = previous;
                 LauncherSwitch.IsOn = previous;
             }
             mainWindow.ApplyLauncherVisibility();
         }
 
-        private void LoadMonitors()
+        private static List<MonitorItem> LoadMonitors()
         {
-            Monitors.Clear();
+            List<MonitorItem> monitors = new();
             List<WindowsHelper.RECT> monitorRects = new();
             WindowsHelper.EnumDisplayMonitors(IntPtr.Zero, IntPtr.Zero, (IntPtr hMonitor, IntPtr hdcMonitor, ref WindowsHelper.RECT lprcMonitor, IntPtr dwData) =>
             {
@@ -63,12 +73,13 @@ namespace ZongziTEK_Blackboard_Sticker.Pages.SettingsPages
             WindowsHelper.GetDisplayConfigBufferSizes(WindowsHelper.QDC_ONLY_ACTIVE_PATHS, out pathCount, out modeCount);
             var paths = new WindowsHelper.DISPLAYCONFIG_PATH_INFO[pathCount];
             var modes = new WindowsHelper.DISPLAYCONFIG_MODE_INFO[modeCount];
-            WindowsHelper.QueryDisplayConfig(WindowsHelper.QDC_ONLY_ACTIVE_PATHS, ref pathCount, paths, ref modeCount, modes, IntPtr.Zero);
+            if (WindowsHelper.QueryDisplayConfig(WindowsHelper.QDC_ONLY_ACTIVE_PATHS, ref pathCount, paths, ref modeCount, modes, IntPtr.Zero) != 0)
+                pathCount = 0;
 
             for (int i = 0; i < monitorRects.Count; i++)
             {
                 string name = $"屏幕 {i + 1}：";
-                if (i < paths.Length)
+                if (i < pathCount)
                 {
                     var targetName = new WindowsHelper.DISPLAYCONFIG_TARGET_DEVICE_NAME();
                     targetName.header.size = (uint)Marshal.SizeOf(typeof(WindowsHelper.DISPLAYCONFIG_TARGET_DEVICE_NAME));
@@ -81,58 +92,59 @@ namespace ZongziTEK_Blackboard_Sticker.Pages.SettingsPages
                     }
                 }
                 var rect = monitorRects[i];
-                Monitors.Add(new MonitorItem { Name = $"{name} ({rect.Right - rect.Left}*{rect.Bottom - rect.Top})", Index = i });
+                monitors.Add(new MonitorItem { Name = $"{name} ({rect.Right - rect.Left}*{rect.Bottom - rect.Top})" });
             }
+            return monitors;
         }
 
-        public class MonitorItem
+        private sealed class MonitorItem
         {
             public string Name { get; set; }
-            public int Index { get; set; }
         }
 
         private void ComboBoxMonitor_SelectionChanged(object sender, SelectionChangedEventArgs e)
         {
+            int index = MonitorPicker.SelectedIndex;
+            if (index < 0 || index == look.TargetMonitor) return;
+            look.TargetMonitor = index;
             MainWindow.SaveSettings();
-            mainWindow.SwitchLookMode(MainWindow.Settings.Look.LookMode);
+            mainWindow.UpdateWindowBounds();
         }
-
-        private bool isCurrentWindowChromeDisabled = MainWindow.Settings.Look.IsWindowChromeDisabled;
-        MainWindow mainWindow = Application.Current.MainWindow as MainWindow;
 
         private void ComboBoxTheme_SelectionChanged(object sender, SelectionChangedEventArgs e)
         {
+            int theme = ThemePicker.SelectedIndex;
+            if (theme < 0 || theme == look.Theme) return;
+            look.Theme = theme;
             MainWindow.SaveSettings();
-            MainWindow.SetTheme();
+            mainWindow.SetTheme();
         }
 
         private void ComboBoxLookMode_SelectionChanged(object sender, SelectionChangedEventArgs e)
         {
+            if (!(ModePicker.SelectedValue is int mode) || mode == look.LookMode) return;
+            look.LookMode = mode;
             MainWindow.SaveSettings();
-            mainWindow.SwitchLookMode(MainWindow.Settings.Look.LookMode);
+            mainWindow.SwitchLookMode(mode);
         }
 
         private void SliderWindowScaleMultiplier_ValueChanged(object sender, RoutedEventArgs e)
         {
+            double scale = ScaleSlider.Value;
+            if (scale == look.WindowScaleMultiplier) return;
+            look.WindowScaleMultiplier = scale;
             MainWindow.SaveSettings();
-            MainWindow.SetWindowScaleTransform(MainWindow.Settings.Look.WindowScaleMultiplier);
-        }
-
-        private void SliderWindowScaleMultiplier_ValueChangeStart(object sender, RoutedEventArgs e)
-        {
-            if (MainWindow.Settings.Look.LookMode != 0) mainWindow.SwitchLookMode(0);
-        }
-
-        private void SliderWindowScaleMultiplier_ValueChangeEnd(object sender, RoutedEventArgs e)
-        {
-            if (MainWindow.Settings.Look.LookMode != 0) mainWindow.SwitchLookMode(MainWindow.Settings.Look.LookMode);
+            mainWindow.SetWindowScaleTransform(scale);
         }
 
         private void ToggleSwitchIsWindowChromeDisabled_Toggled(object sender, RoutedEventArgs e)
         {
+            bool disabled = ToggleSwitchIsWindowChromeDisabled.IsOn;
+            if (disabled == look.IsWindowChromeDisabled) return;
+            look.IsWindowChromeDisabled = disabled;
             MainWindow.SaveSettings();
-
-            if (ToggleSwitchIsWindowChromeDisabled.IsOn != isCurrentWindowChromeDisabled) MessageBox.Show("此更改需重启黑板贴后生效", "ZongziTEK 黑板贴", MessageBoxButton.OK, MessageBoxImage.Information);
+            if (disabled != mainWindow.AllowsTransparency)
+                MessageBox.Show("此更改需重启黑板贴后生效", "ZongziTEK 黑板贴", MessageBoxButton.OK, MessageBoxImage.Information);
         }
     }
 }

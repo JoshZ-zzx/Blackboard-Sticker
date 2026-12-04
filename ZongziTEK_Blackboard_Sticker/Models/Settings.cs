@@ -48,20 +48,6 @@ namespace ZongziTEK_Blackboard_Sticker.Models
             }
         }
 
-        private Blackboard _blackboard = new Blackboard();
-        public Blackboard Blackboard
-        {
-            get => _blackboard;
-            set
-            {
-                if (_blackboard != value)
-                {
-                    _blackboard = value;
-                    OnPropertyChanged();
-                }
-            }
-        }
-
         private InfoBoard _infoBoard = new InfoBoard();
         public InfoBoard InfoBoard
         {
@@ -166,6 +152,10 @@ namespace ZongziTEK_Blackboard_Sticker.Models
 
     public class Look : INotifyPropertyChanged
     {
+        public const int FullMode = 0;
+        public const int ClockMode = 1;
+        public const int InfoBoardMode = 2;
+
         public bool ShowLauncher { get; set; } = true;
 
         private double _windowScaleMultiplier = 1;
@@ -210,7 +200,7 @@ namespace ZongziTEK_Blackboard_Sticker.Models
             }
         }
 
-        private int _lookMode = 0;
+        private int _lookMode = FullMode;
         public int LookMode
         {
             get => _lookMode;
@@ -397,30 +387,6 @@ namespace ZongziTEK_Blackboard_Sticker.Models
                 if (_isClickToHideNotificationEnabled != value)
                 {
                     _isClickToHideNotificationEnabled = value;
-                    OnPropertyChanged();
-                }
-            }
-        }
-
-        public event PropertyChangedEventHandler PropertyChanged;
-
-        protected virtual void OnPropertyChanged([CallerMemberName] string propertyName = null)
-        {
-            PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(propertyName));
-        }
-    }
-
-    public class Blackboard : INotifyPropertyChanged
-    {
-        private bool _isLocked = false;
-        public bool IsLocked
-        {
-            get => _isLocked;
-            set
-            {
-                if (_isLocked != value)
-                {
-                    _isLocked = value;
                     OnPropertyChanged();
                 }
             }

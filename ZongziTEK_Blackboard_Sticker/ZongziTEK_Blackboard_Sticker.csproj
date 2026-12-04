@@ -510,10 +510,8 @@
     <Compile Include="Services\DutyRosterStore.cs" />
     <Compile Include="Controls\DutyPanel.xaml.cs" />
     <Compile Include="Controls\DutyEditor.xaml.cs" />
-    <Compile Include="Controls\TextBlackboard.xaml.cs" />
     <Page Include="Controls\DutyPanel.xaml"><Generator>MSBuild:Compile</Generator></Page>
     <Page Include="Controls\DutyEditor.xaml"><Generator>MSBuild:Compile</Generator></Page>
-    <Page Include="Controls\TextBlackboard.xaml"><Generator>MSBuild:Compile</Generator></Page>
   </ItemGroup>
   <Import Project="$(MSBuildToolsPath)\Microsoft.CSharp.targets" />
 </Project>

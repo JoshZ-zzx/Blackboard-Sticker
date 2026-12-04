@@ -24,7 +24,37 @@ namespace ZongziTEK_Blackboard_Sticker.Controls
             foreach (int day in days) DayPicker.Items.Add(DutyRoster.SourceNames[day]);
             int initialDay = Array.IndexOf(days, source ?? -1);
             DayPicker.SelectedIndex = initialDay < 0 ? 0 : initialDay;
-            EditWeek.SelectedIndex = CurrentWeek.SelectedIndex = draft.IsEvenWeek ? 1 : 0;
+            CurrentWeek.SelectedIndex = draft.IsEvenWeek ? 1 : 0;
+            EditWeek.SelectedIndex = draft.IsEvenWeekOn(DateTime.Today) ? 1 : 0;
+            TermStartPicker.SelectedDate = draft.TermStartDate;
+            TermStartPicker.SelectedDateChanged += TermStartPicker_SelectedDateChanged;
+            UpdateWeekMode();
+        }
+
+        private void TermStartPicker_SelectedDateChanged(object sender, SelectionChangedEventArgs e)
+        {
+            draft.TermStartDate = TermStartPicker.SelectedDate?.Date;
+            UpdateWeekMode();
+        }
+
+        private void ClearTermStart_Click(object sender, RoutedEventArgs e) => TermStartPicker.SelectedDate = null;
+
+        private void UpdateWeekMode()
+        {
+            int? week = draft.GetTermWeek(DateTime.Today);
+            CurrentWeek.IsEnabled = !week.HasValue;
+            ClearTermStart.IsEnabled = draft.TermStartDate.HasValue;
+            if (week is int number)
+            {
+                string parity = number % 2 == 0 ? "双周" : "单周";
+                WeekSummary.Text = $"当前为第 {number} 周（{parity}），每周一自动换周。";
+            }
+            else
+            {
+                WeekSummary.Text = draft.TermStartDate.HasValue
+                    ? "学期开始前使用手动设置，起始日期所在周为第 1 周。"
+                    : "选定日期后自动计算，起始日期所在周为第 1 周。";
+            }
         }
 
         private void Selection_Changed(object sender, SelectionChangedEventArgs e)

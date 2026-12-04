@@ -7,7 +7,7 @@
         xmlns:controls="clr-namespace:ZongziTEK_Blackboard_Sticker.Controls"
         mc:Ignorable="d"
         xmlns:ui="http://schemas.inkore.net/lib/ui/wpf/modern" xmlns:ikw="http://schemas.inkore.net/lib/ui/wpf"
-        Title="ZongziTEK 黑板贴" Height="1080" Width="960" 
+        Title="ZongziTEK 黑板贴" Height="600" Width="360"
         Background="#00000000" 
         ResizeMode="NoResize" ShowInTaskbar="False"
         Icon="/黑板贴.png" WindowStyle="None" Closing="window_Closing" AllowDrop="True" Loaded="window_Loaded"
@@ -16,24 +16,24 @@
 
     <Grid Name="GridRoot">
         <Grid.LayoutTransform>
-            <ScaleTransform x:Name="windowScale" ScaleX="{Binding WindowScaleMultiplier}" ScaleY="{Binding WindowScaleMultiplier}"/>
+            <ScaleTransform x:Name="windowScale"/>
         </Grid.LayoutTransform>
 
-        <Border Name="BorderMain" Margin="8" CornerRadius="8" Background="{DynamicResource WindowBackgroundColor}">
-            <Grid Name="GridMain">
+        <Border Name="BorderMain" Margin="8">
+            <Grid>
                 <Grid.RowDefinitions>
                     <RowDefinition Height="auto"/>
-                    <RowDefinition Name="RowMain"/>
+                    <RowDefinition/>
                     <RowDefinition Height="auto"/>
                     <RowDefinition Height="auto"/>
                 </Grid.RowDefinitions>
                 <Grid.ColumnDefinitions>
-                    <ColumnDefinition x:Name="ColumnCanvas"/>
-                    <ColumnDefinition x:Name="ColumnLauncher" Width="0.56*"/>
+                    <ColumnDefinition x:Name="DutyColumn" Width="0.43*"/>
+                    <ColumnDefinition/>
                 </Grid.ColumnDefinitions>
 
                 <!--看板-->
-                <Border Height="60" Grid.ColumnSpan="2" Background="{DynamicResource WindowBackgroundColor}" Margin="8" CornerRadius="8" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1">
+                <Border Grid.Column="1" Height="60" Background="{DynamicResource WindowBackgroundColor}" Margin="0,0,0,8" CornerRadius="8" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1">
                     <Grid>
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Name="ColumnClock" Width="auto"/>
@@ -54,22 +54,14 @@
                     </Grid>
                 </Border>
 
-                <Grid x:Name="LeftCards" Grid.Row="1" Grid.RowSpan="3" Margin="8,0,0,8">
-                    <Grid.RowDefinitions>
-                        <RowDefinition Height="*" MinHeight="64"/>
-                        <RowDefinition Height="8"/>
-                        <RowDefinition Height="*" MinHeight="64"/>
-                    </Grid.RowDefinitions>
-                    <Border CornerRadius="8" Background="{DynamicResource WindowBackgroundColor}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1">
-                        <controls:DutyPanel x:Name="DutyCard" EditRequested="DutyCard_EditRequested"/>
-                    </Border>
-                    <Border Grid.Row="2" CornerRadius="8" Background="{DynamicResource WindowBackgroundColor}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1">
-                        <controls:TextBlackboard x:Name="BlackboardCard"/>
-                    </Border>
-                </Grid>
+                <Border x:Name="DutySidebar" Grid.Row="1" VerticalAlignment="Top" Margin="0,0,0,8"
+                        CornerRadius="8,0,0,8" Background="{DynamicResource WindowBackgroundColor}"
+                        BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1,1,0,1">
+                    <controls:DutyPanel x:Name="DutyCard"/>
+                </Border>
 
                 <!--启动台-->
-                <Border x:Name="LauncherCard" Grid.Row="2" Grid.Column="1" Background="{DynamicResource WindowBackgroundColor}" Margin="8,0,8,8" CornerRadius="8" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1">
+                <Border x:Name="LauncherCard" Grid.Row="2" Grid.Column="1" Background="{DynamicResource WindowBackgroundColor}" Margin="0,0,0,8" CornerRadius="8" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1">
                     <Grid>
                         <Grid.RowDefinitions>
                             <RowDefinition/>
@@ -106,7 +98,7 @@
                 </Border>
 
                 <!--课程表-->
-                <Border x:Name="TimetableCard" Grid.Row="1" Grid.Column="1" Background="{DynamicResource WindowBackgroundColor}" Margin="8,0,8,8" CornerRadius="8" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1">
+                <Border x:Name="TimetableCard" Grid.Row="1" Grid.Column="1" Background="{DynamicResource WindowBackgroundColor}" Margin="0,0,0,8" CornerRadius="0,8,8,8" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1">
                     <Grid>
                         <Grid.RowDefinitions>
                             <RowDefinition/>
@@ -196,7 +188,7 @@
                 </Border>
 
                 <!--功能菜单-->
-                <Border Grid.Row="3" Grid.Column="1" Height="40" Margin="8,0,8,8" CornerRadius="8" VerticalAlignment="Bottom" Background="{DynamicResource WindowBackgroundColor}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1">
+                <Border Grid.Row="3" Grid.Column="1" Height="40" CornerRadius="8" VerticalAlignment="Bottom" Background="{DynamicResource WindowBackgroundColor}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1">
                     <Grid>
                         <ikw:SimpleStackPanel Margin="8,0" Spacing="8" Opacity="0.75" Orientation="Horizontal" HorizontalAlignment="Right">
                             <ui:FontIcon FontSize="24" Height="22" Width="22" Icon="{x:Static ui:FluentSystemIcons.Clock_20_Regular}" MouseDown="iconShowBigClock_MouseDown" Foreground="{DynamicResource ForegroundColor}"/>

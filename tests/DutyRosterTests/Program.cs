@@ -20,6 +20,7 @@ internal static class Program
         try
         {
             CheckDutyAndTemporary(directory);
+            CheckAutomaticDutyWeeks(directory);
             CheckOldData(directory);
             CheckTextStorage(directory);
             CheckLauncherLayout();
@@ -92,6 +93,42 @@ internal static class Program
             "simple curriculum copies both halves independently");
     }
 
+    private static void CheckAutomaticDutyWeeks(string directory)
+    {
+        var store = new DutyRosterStore(directory);
+        var roster = store.Load();
+        var start = new DateTime(2026, 12, 30, 8, 0, 0);
+        var sunday = new DateTime(2027, 1, 3);
+        var monday = sunday.AddDays(1);
+
+        Require(roster.TermStartDate == null && roster.IsEvenWeekOn(start), "legacy roster uses manual parity");
+        roster.TermStartDate = start.Date;
+        store.Save(roster);
+        roster = store.Load();
+
+        Require(roster.TermStartDate == start.Date, "term start date survives restart");
+        Require(roster.GetTermWeek(start.AddDays(-1)) == null && roster.IsEvenWeekOn(start.AddDays(-1)),
+            "before term starts the manual parity applies");
+        Require(roster.GetTermWeek(start.Date) == 1 && !roster.IsEvenWeekOn(start), "term start is in odd week one");
+        Require(roster.GetTermWeek(sunday.AddHours(23)) == 1, "first week includes Sunday across new year");
+        Require(roster.GetTermWeek(monday) == 2 && roster.IsEvenWeekOn(monday), "parity switches on Monday");
+        Require(roster.GetTermWeek(monday.AddDays(7)) == 3 && !roster.IsEvenWeekOn(monday.AddDays(7)),
+            "third week is odd");
+
+        var odd = roster.Present(5, null, sunday);
+        var even = roster.Present(5, null, monday);
+        Require(odd.Title == "周五 · 单周" && odd.Rows.Single().Names == "张三、李四" &&
+            even.Title == "周五 · 双周" && even.Rows.Single().Names == "王五",
+            "heading and assigned names follow the term week together");
+        Require(roster.Present(7, roster.Capture(5), monday).Rows.Single().Names == "王五",
+            "temporary duty uses the active term week");
+
+        roster.TermStartDate = null;
+        store.Save(roster);
+        roster = store.Load();
+        Require(roster.TermStartDate == null && roster.IsEvenWeekOn(sunday), "clearing the date restores saved manual parity");
+    }
+
     private static void CheckOldData(string directory)
     {
         var old = LocalJson.Parse<Timetable>("{\"Monday\":null,\"Temp\":[null,{\"Subject\":\"英语\"}]}");
@@ -99,6 +136,16 @@ internal static class Program
         Require(old.Temp.Single().Subject == "英语" && old.TemporaryDuty == null, "legacy temporary courses preserved");
         Require(old.Monday.Count == 0, "null days use empty defaults");
         Require(new DutyRoster().Present(7, old.TemporaryDuty).Rows.Count == 0, "legacy temporary duties are empty");
+        string legacyCurriculumPath = Path.Combine(directory, "Curriculums.json");
+        File.WriteAllText(legacyCurriculumPath, "{\"Friday\":{\"Curriculums\":\"数学\\r\\n语文\"},\"Temp\":{\"Curriculums\":\"英语\"}}");
+        var legacyCurriculum = LocalJson.ReadOrNew<Curriculums>(legacyCurriculumPath);
+        Require(legacyCurriculum.GetDay(5) == "数学\r\n语文" && legacyCurriculum.GetDay(7) == "英语" &&
+            legacyCurriculum.TemporaryDuty == null, "legacy day and temporary curricula load without duty data");
+        foreach (var mode in new[] { Look.FullMode, Look.ClockMode, Look.InfoBoardMode })
+        {
+            var legacySettings = LocalJson.Parse<Settings>($"{{\"Look\":{{\"LookMode\":{mode}}},\"Blackboard\":{{\"IsLocked\":true}}}}");
+            Require(legacySettings.Look.LookMode == mode, "legacy display mode and removed settings load");
+        }
         Require(LocalJson.Parse<Settings>("{\"Look\":null}").Look.ShowLauncher, "old settings keep launcher on");
         string settingsPath = Path.Combine(directory, "Settings.json");
         var settings = new Settings();
@@ -118,7 +165,7 @@ internal static class Program
 
     private static void CheckTextStorage(string directory)
     {
-        string path = Path.Combine(directory, "Blackboard.txt");
+        string path = Path.Combine(directory, "AtomicTextFile.txt");
         const string chinese = "今日值日\r\n第二行：张三";
         AtomicTextFile.Write(path, chinese);
         Require(AtomicTextFile.Read(path) == chinese, "Chinese multiline UTF-8 round trip");

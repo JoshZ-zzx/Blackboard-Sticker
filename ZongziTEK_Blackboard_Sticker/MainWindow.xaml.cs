@@ -40,9 +40,6 @@ namespace ZongziTEK_Blackboard_Sticker
         {
             InitializeComponent();
 
-            // 窗体
-            SetWindowVerticalSize();
-
             /*windowTimer.Tick += windowTimer_Tick; // 强力置底，可能导致界面闪烁，故注释
             windowTimer.Start();*/
 
@@ -50,7 +47,7 @@ namespace ZongziTEK_Blackboard_Sticker
             LoadSettings();
             DataContext = Settings;
             lastDataDirectory = GetDataPath();
-            BlackboardCard.OpenStorage(lastDataDirectory);
+            SelectAvailableLocalSchedule(lastDataDirectory);
             ApplyLauncherVisibility();
             Task.Run(() =>
             {
@@ -61,7 +58,7 @@ namespace ZongziTEK_Blackboard_Sticker
             });
 
             SetTheme();
-            SetWindowScaleTransform(Settings.Look.WindowScaleMultiplier);
+            windowScale.ScaleX = windowScale.ScaleY = Settings.Look.WindowScaleMultiplier;
 
             // 设置透明窗口
             if (Settings.Look.IsWindowChromeDisabled) // AllowTransparency
@@ -82,6 +79,7 @@ namespace ZongziTEK_Blackboard_Sticker
 
             frameInfoNavigationTimer.Tick += FrameInfoNavigationTimer_Tick;
             frameInfoNavigationTimer.Interval = TimeSpan.FromSeconds(4);
+            SwitchLookMode(Settings.Look.LookMode);
             LoadFrameInfoPagesList();
 
             // 课程表
@@ -91,9 +89,7 @@ namespace ZongziTEK_Blackboard_Sticker
             LoadTimetableOrCurriculum();
             timetableTimer.Start();
 
-            // 颜色主题
             SystemEvents.UserPreferenceChanged += SystemEvents_UserPreferenceChanged;
-            SystemEvents_UserPreferenceChanged(null, null);
 
             // 隐藏管家助手
             timerHideSeewoServiceAssistant.Tick += TimerHideSeewoServiceAssistant_Tick;
@@ -127,9 +123,6 @@ namespace ZongziTEK_Blackboard_Sticker
 
         private void window_Loaded(object sender, RoutedEventArgs e)
         {
-            SwitchLookMode(0);
-            SwitchLookMode(Settings.Look.LookMode);
-
             if (Settings.Look.IsAnimationEnhanced)
             {
                 ThicknessAnimation marginAnimation = new()
@@ -170,11 +163,6 @@ namespace ZongziTEK_Blackboard_Sticker
                     }
                 }
             }
-            if (!e.Cancel && !BlackboardCard.Flush())
-            {
-                e.Cancel = MessageBox.Show("小黑板保存失败。是否放弃未保存内容并退出？", "小黑板",
-                    MessageBoxButton.YesNo, MessageBoxImage.Warning) != MessageBoxResult.Yes;
-            }
         }
 
         // 没用
@@ -193,12 +181,6 @@ namespace ZongziTEK_Blackboard_Sticker
         }
         */
 
-        private void SetWindowVerticalSize()
-        {
-            Height = SystemParameters.WorkArea.Height;
-            Top = 0;
-        }
-
         public void Creep(double marginVertical, bool isTop)
         {
             var previousMargin = GridRoot.Margin;
@@ -215,50 +197,29 @@ namespace ZongziTEK_Blackboard_Sticker
             GridRoot.BeginAnimation(MarginProperty, marginAnimation);
         }
 
-        private async void iconSwitchLeft_MouseDown(object sender, MouseButtonEventArgs e)
+        private bool dockLeft;
+
+        private void iconSwitchLeft_MouseDown(object sender, MouseButtonEventArgs e) => DockWindow(true);
+
+        private void iconSwitchRight_MouseDown(object sender, MouseButtonEventArgs e) => DockWindow(false);
+
+        private void DockWindow(bool left)
         {
-            window.BeginAnimation(LeftProperty, null);
-
-            iconSwitchLeft.Visibility = Visibility.Collapsed;
-            iconSwitchRight.Visibility = Visibility.Visible;
-
-            Rect targetWorkArea = GetTargetWorkArea();
-
-            DoubleAnimation leftAnimation = new()
+            double previousLeft = Left;
+            dockLeft = left;
+            UpdateDockControls();
+            UpdateWindowBounds();
+            if (Settings.Look.IsAnimationEnhanced)
             {
-                From = Left,
-                To = targetWorkArea.Left,
-                Duration = TimeSpan.FromMilliseconds(500),
-                EasingFunction = new CircleEase() { EasingMode = EasingMode.EaseInOut }
-            };
-            BeginAnimation(LeftProperty, leftAnimation);
-
-            await Task.Delay(500);
-
-            window.BeginAnimation(LeftProperty, null);
-        }
-
-        private async void iconSwitchRight_MouseDown(object sender, MouseButtonEventArgs e)
-        {
-            window.BeginAnimation(LeftProperty, null);
-
-            iconSwitchRight.Visibility = Visibility.Collapsed;
-            iconSwitchLeft.Visibility = Visibility.Visible;
-
-            Rect targetWorkArea = GetTargetWorkArea();
-
-            DoubleAnimation leftAnimation = new()
-            {
-                From = Left,
-                To = targetWorkArea.Left + (targetWorkArea.Width - ActualWidth),
-                Duration = TimeSpan.FromMilliseconds(500),
-                EasingFunction = new CircleEase() { EasingMode = EasingMode.EaseInOut }
-            };
-            BeginAnimation(LeftProperty, leftAnimation);
-
-            await Task.Delay(500);
-
-            window.BeginAnimation(LeftProperty, null);
+                BeginAnimation(LeftProperty, new DoubleAnimation
+                {
+                    From = previousLeft,
+                    To = Left,
+                    Duration = TimeSpan.FromMilliseconds(500),
+                    EasingFunction = new CircleEase { EasingMode = EasingMode.EaseInOut },
+                    FillBehavior = FillBehavior.Stop
+                });
+            }
         }
 
         /*private DispatcherTimer windowTimer = new DispatcherTimer() // 强力置底，可能导致界面闪烁
@@ -275,6 +236,7 @@ namespace ZongziTEK_Blackboard_Sticker
         private bool showingDetailedTimetable;
         private int? shownDutySource;
         private DutySnapshot shownTemporaryDuty;
+        private int DutySource => shownDutySource ?? (int)DateTime.Today.DayOfWeek;
         private string lastScheduleLoadError;
 
         private void ReportScheduleLoadError(Exception error)
@@ -289,11 +251,11 @@ namespace ZongziTEK_Blackboard_Sticker
             MenuCopyToTemporary.IsEnabled = shownDutySource.HasValue && shownDutySource.Value < 7;
             try
             {
-                DutyCard.Present(new DutyRosterStore(GetDataPath()).Load().Present(shownDutySource, shownTemporaryDuty), null);
+                DutyCard.Present(new DutyRosterStore(GetDataPath()).Load().Present(DutySource, shownTemporaryDuty), null);
             }
             catch (Exception ex)
             {
-                var fallback = new DutyRoster().Present(shownDutySource, shownTemporaryDuty);
+                var fallback = new DutyRoster().Present(DutySource, shownTemporaryDuty);
                 DutyCard.Present(fallback, "值日数据读取失败：" + ex.Message);
             }
         }
@@ -302,7 +264,7 @@ namespace ZongziTEK_Blackboard_Sticker
         {
             try
             {
-                var editor = new DutyEditor(new DutyRosterStore(GetDataPath()), shownDutySource) { Owner = this };
+                var editor = new DutyEditor(new DutyRosterStore(GetDataPath()), DutySource) { Owner = this };
                 if (editor.ShowDialog() == true) RefreshDutyCard();
             }
             catch (Exception ex)
@@ -360,6 +322,14 @@ namespace ZongziTEK_Blackboard_Sticker
         #region Timetable & Curriculum
 
         public static int timetableToShow_index = (int)DateTime.Today.DayOfWeek;
+
+        private static void SelectAvailableLocalSchedule(string directory)
+        {
+            bool hasTimetable = File.Exists(Path.Combine(directory, timetableFileName));
+            bool hasCurriculum = File.Exists(Path.Combine(directory, curriculumsFileName));
+            if (hasTimetable != hasCurriculum)
+                Settings.TimetableSettings.IsTimetableEnabled = hasTimetable;
+        }
 
         public void LoadTimetableOrCurriculum()
         {
@@ -1155,9 +1125,9 @@ namespace ZongziTEK_Blackboard_Sticker
         {
             isSettingsWindowOpen = false;
             string directory = GetDataPath();
-            BlackboardCard.OpenStorage(directory);
             if (string.Equals(lastDataDirectory, directory, StringComparison.OrdinalIgnoreCase)) return;
             lastDataDirectory = directory;
+            SelectAvailableLocalSchedule(directory);
             LoadTimetableOrCurriculum();
         }
 
@@ -1399,11 +1369,6 @@ namespace ZongziTEK_Blackboard_Sticker
         #region Other Functions
         public static void Restart()
         {
-            if (Application.Current.MainWindow is MainWindow window && !window.BlackboardCard.Flush())
-            {
-                MessageBox.Show("请先处理小黑板保存错误，或导出文本。", "小黑板", MessageBoxButton.OK, MessageBoxImage.Warning);
-                return;
-            }
             Process.Start(System.Windows.Forms.Application.ExecutablePath, "-m");
 
             CloseIsFromButton = true;
@@ -1422,32 +1387,30 @@ namespace ZongziTEK_Blackboard_Sticker
             return path.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar) + Path.DirectorySeparatorChar;
         }
 
-        public static void SetWindowScaleTransform(double Multiplier)
+        internal void SetWindowScaleTransform(double multiplier)
         {
-            MainWindow window = Application.Current.MainWindow as MainWindow;
-
-            window.windowScale.ScaleX = Multiplier;
-            window.windowScale.ScaleY = Multiplier;
-            if (window.IsLoaded) window.ResizeForCurrentMode(window.GetTargetWorkArea());
+            windowScale.ScaleX = windowScale.ScaleY = multiplier;
+            UpdateWindowBounds();
         }
 
-        public static void SetTheme()
+        internal void SetTheme()
         {
-            MainWindow window = Application.Current.MainWindow as MainWindow;
+            bool light = GetIsLightTheme();
+            ElementTheme theme = light ? ElementTheme.Light : ElementTheme.Dark;
+            if (ThemeManager.GetRequestedTheme(this) != theme)
+                ThemeManager.SetRequestedTheme(this, theme);
 
-            if (Settings.Look.Theme == 1 || (Settings.Look.Theme == 0 && IsSystemThemeLight())) // 浅色模式
+            const string lightStyle = "Style/Light.xaml";
+            const string darkStyle = "Style/Dark.xaml";
+            string style = light ? lightStyle : darkStyle;
+            var dictionaries = Application.Current.Resources.MergedDictionaries;
+            for (int i = 0; i < dictionaries.Count; i++)
             {
-                ThemeManager.SetRequestedTheme(window, ElementTheme.Light);
-                ResourceDictionary resourceDictionary = new ResourceDictionary() { Source = new Uri("Style/Light.xaml", UriKind.Relative) };
-                Application.Current.Resources.MergedDictionaries.Add(resourceDictionary);
-
-            }
-            else if (Settings.Look.Theme == 2 || (Settings.Look.Theme == 0 && (!IsSystemThemeLight()))) // 深色模式
-            {
-                ThemeManager.SetRequestedTheme(window, ElementTheme.Dark);
-                ResourceDictionary resourceDictionary = new ResourceDictionary() { Source = new Uri("Style/Dark.xaml", UriKind.Relative) };
-                Application.Current.Resources.MergedDictionaries.Add(resourceDictionary);
-
+                string currentStyle = dictionaries[i].Source?.OriginalString;
+                if (currentStyle != lightStyle && currentStyle != darkStyle) continue;
+                if (currentStyle != style)
+                    dictionaries[i] = new ResourceDictionary { Source = new Uri(style, UriKind.Relative) };
+                return;
             }
         }
 
@@ -1493,8 +1456,8 @@ namespace ZongziTEK_Blackboard_Sticker
                 mi.cbSize = Marshal.SizeOf(mi);
                 if (WindowsHelper.GetMonitorInfo(hMonitor, ref mi))
                 {
-                    WindowsHelper.GetDpiForMonitor(hMonitor, WindowsHelper.MonitorDpiType.Effective, out uint dpiX, out uint dpiY);
-                    double scaleX = dpiX / 96.0;
+                    int result = WindowsHelper.GetDpiForMonitor(hMonitor, WindowsHelper.MonitorDpiType.Effective, out uint dpiX, out _);
+                    double scaleX = result == 0 && dpiX > 0 ? dpiX / 96.0 : 1;
                     monitorWorkAreas.Add(new Rect(mi.rcWork.Left / scaleX, mi.rcWork.Top / scaleX, (mi.rcWork.Right - mi.rcWork.Left) / scaleX, (mi.rcWork.Bottom - mi.rcWork.Top) / scaleX));
                 }
                 return true;
@@ -1512,85 +1475,51 @@ namespace ZongziTEK_Blackboard_Sticker
 
         public void SwitchLookMode(int mode)
         {
-            BeginAnimation(LeftProperty, null);
+            bool fullMode = mode != Look.ClockMode && mode != Look.InfoBoardMode;
+            bool showInfoBoard = mode == Look.InfoBoardMode;
+            var fill = new GridLength(1, GridUnitType.Star);
+            var hidden = new GridLength(0);
 
-            Rect targetWorkArea = GetTargetWorkArea();
-            Left = targetWorkArea.Left;
+            DutySidebar.Visibility = fullMode ? Visibility.Visible : Visibility.Collapsed;
+            DutyColumn.Width = fullMode ? new GridLength(0.43, GridUnitType.Star) : hidden;
+            TimetableCard.CornerRadius = fullMode ? new CornerRadius(0, 8, 8, 8) : new CornerRadius(8);
+            ColumnClock.Width = showInfoBoard ? hidden : fill;
+            ColumnInfoBoard.Width = showInfoBoard ? fill : hidden;
 
-            switch (mode)
-            {
-                case 0: // 默认
-                    BorderMain.ClearValue(WidthProperty);
-                    BorderMain.ClearValue(HorizontalAlignmentProperty);
-                    iconSwitchLeft.Visibility = Visibility.Visible;
-                    iconSwitchRight.Visibility = Visibility.Collapsed;
-
-                    LeftCards.Visibility = Visibility.Visible;
-                    ColumnCanvas.Width = new GridLength(1, GridUnitType.Star);
-                    ColumnInfoBoard.Width = new GridLength(1, GridUnitType.Star);
-                    ColumnClock.Width = GridLength.Auto;
-
-                    SwitchFrameInfoPage();
-
-                    break;
-
-                case 1: // 简约（顶部为时钟）
-                    BorderMain.HorizontalAlignment = HorizontalAlignment.Right;
-                    iconSwitchLeft.Visibility = Visibility.Collapsed;
-                    iconSwitchRight.Visibility = Visibility.Collapsed;
-
-                    LeftCards.Visibility = Visibility.Collapsed;
-                    ColumnCanvas.Width = new GridLength(0);
-                    ColumnInfoBoard.Width = new GridLength(0);
-                    ColumnClock.Width = new GridLength(1, GridUnitType.Star);
-
-                    frameInfoNavigationTimer.Stop();
-                    FrameInfo.Content = null;
-
-                    break;
-
-                case 2: // 简约（顶部为看板）
-                    BorderMain.HorizontalAlignment = HorizontalAlignment.Right;
-                    iconSwitchLeft.Visibility = Visibility.Collapsed;
-                    iconSwitchRight.Visibility = Visibility.Collapsed;
-
-                    LeftCards.Visibility = Visibility.Collapsed;
-                    ColumnCanvas.Width = new GridLength(0);
-                    ColumnClock.Width = new GridLength(0);
-                    ColumnInfoBoard.Width = new GridLength(1, GridUnitType.Star);
-
-                    SwitchFrameInfoPage();
-
-                    break;
-            }
-
-            ResizeForCurrentMode(targetWorkArea);
-        }
-
-        private void ResizeForCurrentMode(Rect targetWorkArea)
-        {
-            double availableWidth = targetWorkArea.Width / windowScale.ScaleX;
-            double fullModeWidth = Math.Min(availableWidth, Math.Max(availableWidth / 2, 365));
-            double rightColumnWeight = ColumnLauncher.Width.Value;
-            double liteModeWidth = Math.Min(Math.Max(0, availableWidth - 16), Math.Max(116,
-                (fullModeWidth - 16) * rightColumnWeight / (1 + rightColumnWeight)));
-
-            if (LeftCards.Visibility == Visibility.Visible)
-                Width = fullModeWidth * windowScale.ScaleX;
+            if (showInfoBoard)
+                SwitchFrameInfoPage();
             else
             {
-                BorderMain.Width = liteModeWidth;
-                Width = (liteModeWidth + 16) * windowScale.ScaleX;
+                frameInfoNavigationTimer.Stop();
+                FrameInfo.Content = null;
             }
-            bool dockLeft = iconSwitchRight.Visibility == Visibility.Visible;
-            UpdateLayout();
 
-            Dispatcher.BeginInvoke(new Action(() =>
-            {
-                Left = dockLeft ? targetWorkArea.Left : targetWorkArea.Left + (targetWorkArea.Width - ActualWidth);
-                Top = targetWorkArea.Top;
-                Height = targetWorkArea.Height;
-            }), DispatcherPriority.Render);
+            UpdateDockControls();
+            UpdateWindowBounds();
+        }
+
+        private void UpdateDockControls()
+        {
+            bool fullMode = DutySidebar.Visibility == Visibility.Visible;
+            iconSwitchLeft.Visibility = fullMode && !dockLeft ? Visibility.Visible : Visibility.Collapsed;
+            iconSwitchRight.Visibility = fullMode && dockLeft ? Visibility.Visible : Visibility.Collapsed;
+        }
+
+        internal void UpdateWindowBounds()
+        {
+            const double timetableWidth = 240;
+            const double dutyWidth = 104;
+            const double windowMargins = 16;
+            bool fullMode = DutySidebar.Visibility == Visibility.Visible;
+            double contentWidth = fullMode ? timetableWidth + dutyWidth : timetableWidth;
+            Rect workArea = GetTargetWorkArea();
+            double width = Math.Min(workArea.Width, (contentWidth + windowMargins) * windowScale.ScaleX);
+
+            BeginAnimation(LeftProperty, null);
+            Left = fullMode && dockLeft ? workArea.Left : workArea.Right - width;
+            Top = workArea.Top;
+            Width = width;
+            Height = workArea.Height;
         }
 
         public static bool GetIsLightTheme()

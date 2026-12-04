@@ -11,6 +11,8 @@ namespace ZongziTEK_Blackboard_Sticker.Models
         [JsonProperty(Required = Required.Always)]
         public int Version { get; set; } = 1;
         public bool IsEvenWeek { get; set; }
+        [JsonProperty(NullValueHandling = NullValueHandling.Ignore)]
+        public DateTime? TermStartDate { get; set; }
         public List<DutyRole> Roles { get; set; } = new();
         public Dictionary<int, DutyDay> Days { get; set; } = new();
 
@@ -56,15 +58,30 @@ namespace ZongziTEK_Blackboard_Sticker.Models
             };
         }
 
-        public DutyPresentation Present(int? source, DutySnapshot temporary)
+        public int? GetTermWeek(DateTime date)
         {
-            string week = IsEvenWeek ? "双周" : "单周";
+            if (!(TermStartDate is DateTime start) || date.Date < start.Date) return null;
+
+            int daysIntoFirstWeek = ((int)start.DayOfWeek + 6) % 7;
+            return ((date.Date - start.Date).Days + daysIntoFirstWeek) / 7 + 1;
+        }
+
+        public bool IsEvenWeekOn(DateTime date)
+        {
+            int? termWeek = GetTermWeek(date);
+            return termWeek.HasValue ? termWeek.Value % 2 == 0 : IsEvenWeek;
+        }
+
+        public DutyPresentation Present(int? source, DutySnapshot temporary, DateTime? date = null)
+        {
+            bool isEvenWeek = IsEvenWeekOn(date ?? DateTime.Today);
+            string week = isEvenWeek ? "双周" : "单周";
             if (!source.HasValue)
                 return new DutyPresentation("ClassIsland · " + week, "共享课表未关联本地值日安排", new List<DutyRow>());
 
             var snapshot = source.Value == 7 ? temporary : Capture(source.Value);
             var rows = snapshot?.Rows.Where(row => row != null && !string.IsNullOrWhiteSpace(row.Role))
-                .Select(row => new DutyRow(row.Role, IsEvenWeek ? row.Even : row.Odd)).ToList() ?? new List<DutyRow>();
+                .Select(row => new DutyRow(row.Role, isEvenWeek ? row.Even : row.Odd)).ToList() ?? new List<DutyRow>();
             return new DutyPresentation(SourceNames[source.Value] + " · " + week, "未配置值日安排", rows);
         }
     }

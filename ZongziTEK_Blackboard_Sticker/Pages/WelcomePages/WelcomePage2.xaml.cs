@@ -17,6 +17,7 @@ using System.Windows.Media.Imaging;
 using System.Windows.Navigation;
 using System.Windows.Shapes;
 using ZongziTEK_Blackboard_Sticker.Helpers;
+using ZongziTEK_Blackboard_Sticker.Models;
 using Page = System.Windows.Controls.Page;
 
 namespace ZongziTEK_Blackboard_Sticker.Pages.WelcomePages
@@ -54,19 +55,19 @@ namespace ZongziTEK_Blackboard_Sticker.Pages.WelcomePages
 
         private void BorderNormal_MouseUp(object sender, MouseButtonEventArgs e)
         {
-            MainWindow.Settings.Look.LookMode = 0;
+            MainWindow.Settings.Look.LookMode = Look.FullMode;
             UpdateInterfaceStateAndSaveSettings();
         }
 
         private void BorderLiteWithClock_MouseUp(object sender, MouseButtonEventArgs e)
         {
-            MainWindow.Settings.Look.LookMode = 1;
+            MainWindow.Settings.Look.LookMode = Look.ClockMode;
             UpdateInterfaceStateAndSaveSettings();
         }
 
         private void BorderLiteWithInfoBoard_MouseUp(object sender, MouseButtonEventArgs e)
         {
-            MainWindow.Settings.Look.LookMode = 2;
+            MainWindow.Settings.Look.LookMode = Look.InfoBoardMode;
             UpdateInterfaceStateAndSaveSettings();
         }
 
@@ -100,13 +101,13 @@ namespace ZongziTEK_Blackboard_Sticker.Pages.WelcomePages
 
             switch (MainWindow.Settings.Look.LookMode)
             {
-                case 0:
+                case Look.FullMode:
                     SetSelectedStyle(BorderNormal);
                     break;
-                case 1:
+                case Look.ClockMode:
                     SetSelectedStyle(BorderLiteWithClock);
                     break;
-                case 2:
+                case Look.InfoBoardMode:
                     SetSelectedStyle(BorderLiteWithInfoBoard);
                     break;
             }

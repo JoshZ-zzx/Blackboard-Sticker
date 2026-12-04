@@ -29,7 +29,7 @@
                     <ui:FontIcon Grid.Column="0" Icon="{x:Static ui:FluentSystemIcons.AppGeneric_20_Regular}" d:Foreground="White"/>
                     <ikw:SimpleStackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="2">
                         <Label Content="完整" d:Foreground="White"/>
-                        <Label Content="时钟、信息看板、小黑板、课程表、启动台" FontSize="12" Opacity="0.75" d:Foreground="White"/>
+                        <Label Content="时钟、课程表及值日安排，可选启动台" FontSize="12" Opacity="0.75" d:Foreground="White"/>
                     </ikw:SimpleStackPanel>
                 </Grid>
             </Border>
